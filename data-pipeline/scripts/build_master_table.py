@@ -11,7 +11,7 @@ POP_XLSX_PATH = "raw/abs/SA2_population_2024-25.xlsx"
 BOCSAR_CSV_PATH = "raw/bocsar/SuburbData26Q1.csv"
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
-HEADERS = {"User-Agent": "CitySoulScore/0.1 (learning project; contact: your_email@example.com)"}
+HEADERS = {"User-Agent": "CitySoulScore/0.1 (learning project; contact: chrisildabre@gmail.com)"}
 
 SUBURBS = {
     "Surry Hills": {"sa2": "Surry Hills", "bocsar": "Surry Hills"},
