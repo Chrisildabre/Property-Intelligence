@@ -53,7 +53,20 @@ SYDNEY_REFERENCE_RATES["transit_trips_per_1000"] = SYDNEY_TRANSIT_TRIPS_PER_1000
 #         ratio = suburb_rate / sydney_rate
 #     return ratio * 100
 
+CREDIBILITY_K = 50  # tuning constant: incidents needed to mostly trust a suburb's own rate
 
+def get_stabilized_crime_rate(incidents, population, sydney_rate):
+    """
+    Shrinkage/credibility-weighted crime rate: suburbs with few recorded
+    incidents get pulled toward the Sydney average (their raw rate is
+    statistically unreliable); suburbs with many incidents keep their
+    own real rate almost unchanged.
+    """
+    if population == 0:
+        return sydney_rate
+    raw_rate = (incidents / population) * 1000
+    credibility = incidents / (incidents + CREDIBILITY_K)
+    return credibility * raw_rate + (1 - credibility) * sydney_rate
 
 def ratio_score(suburb_rate, sydney_rate, invert=False):
     """
@@ -95,7 +108,18 @@ def main():
     # crime_rate_per_1000 already exists in master table
 
     # --- Step 2: score each metric against the FIXED Sydney reference ---
-    df["safety_score"] = df["crime_rate_per_1000"].apply(
+    # df["safety_score"] = df["crime_rate_per_1000"].apply(
+    #     lambda r: ratio_score(r, SYDNEY_REFERENCE_RATES["crime_rate_per_1000"], invert=True)
+    # )
+
+    df["crime_rate_per_1000_stabilized"] = df.apply(
+        lambda row: get_stabilized_crime_rate(
+            row["crime_incidents_12mo"], row["population_2025"], SYDNEY_CRIME_RATE_PER_1000
+        ),
+        axis=1
+    )
+
+    df["safety_score"] = df["crime_rate_per_1000_stabilized"].apply(
         lambda r: ratio_score(r, SYDNEY_REFERENCE_RATES["crime_rate_per_1000"], invert=True)
     )
 
