@@ -1,7 +1,7 @@
 import pandas as pd
 
-MASTER_TABLE_PATH = "processed/master_suburb_table.csv"
-OUTPUT_PATH = "processed/scored_suburbs.csv"
+MASTER_TABLE_PATH = "processed/master_suburb_table_v2.csv"
+OUTPUT_PATH = "processed/scored_suburbs_v2.csv"
 
 # --- Sydney-wide reference values (computed once, from sydney_reference_*.py scripts) ---
 SYDNEY_POPULATION = 5_638_830
@@ -114,7 +114,9 @@ def main():
     )
 
     # --- Output ---
-    result_cols = ["suburb", "safety_score", "amenity_score", "green_space_score",
+    # result_cols = ["suburb", "safety_score", "amenity_score", "green_space_score",
+    #                "transit_score", "city_soul_score"]
+    result_cols = ["sa2_name", "safety_score", "amenity_score", "green_space_score",
                    "transit_score", "city_soul_score"]
     result = df[result_cols].copy()
     for col in result_cols[1:]:
