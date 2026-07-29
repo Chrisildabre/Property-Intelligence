@@ -1,7 +1,7 @@
 import pandas as pd
 
-MASTER_TABLE_PATH = "processed/master_suburb_table_v2.csv"
-OUTPUT_PATH = "processed/scored_suburbs_v2.csv"
+MASTER_TABLE_PATH = "processed/master_suburb_table_v3.csv"
+OUTPUT_PATH = "processed/scored_suburbs_v3.csv"
 
 # --- Sydney-wide reference values (computed once, from sydney_reference_*.py scripts) ---
 SYDNEY_POPULATION = 5_638_830
@@ -72,6 +72,16 @@ def ratio_score(suburb_rate, sydney_rate, invert=False):
 def main():
     df = pd.read_csv(MASTER_TABLE_PATH)
 
+    # Exclude non-residential/negligible-population SA2s from scoring
+    # (parks, industrial zones, airports, cemeteries, etc. — not real
+    # "suburbs" someone would search for livability info about)
+    before_count = len(df)
+    excluded = df[df["population_2025"] < 1000]
+    df = df[df["population_2025"] >= 1000].copy()
+    print(f"Excluded {before_count - len(df)} non-residential/negligible-population suburbs from scoring:")
+    print(excluded[["suburb", "population_2025"]].to_string(index=False))
+    print()
+
     # --- Step 1: convert raw counts to per-1000-residents rates ---
     per_1000 = lambda col: (df[col] / df["population_2025"]) * 1000
 
@@ -114,10 +124,10 @@ def main():
     )
 
     # --- Output ---
-    # result_cols = ["suburb", "safety_score", "amenity_score", "green_space_score",
-    #                "transit_score", "city_soul_score"]
-    result_cols = ["sa2_name", "safety_score", "amenity_score", "green_space_score",
+    result_cols = ["suburb", "safety_score", "amenity_score", "green_space_score",
                    "transit_score", "city_soul_score"]
+    # result_cols = ["sa2_name", "safety_score", "amenity_score", "green_space_score",
+    #                "transit_score", "city_soul_score"]
     result = df[result_cols].copy()
     for col in result_cols[1:]:
         result[col] = result[col].round(2)
