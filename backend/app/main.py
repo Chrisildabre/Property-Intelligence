@@ -58,6 +58,7 @@ def list_suburbs():
     conn = get_db_connection()
     rows = conn.execute("""
         SELECT suburb, population_2025, area_km2, density_2025,
+               centroid_lat, centroid_lon,
                safety_score, amenity_score, green_space_score, transit_score
         FROM suburbs
         ORDER BY suburb
@@ -72,13 +73,15 @@ def list_suburbs():
             "population_2025": row["population_2025"],
             "area_km2": row["area_km2"],
             "density_2025": row["density_2025"],
+            "centroid_lat": row["centroid_lat"],
+            "centroid_lon": row["centroid_lon"],
             "safety_score": row["safety_score"],
             "amenity_score": row["amenity_score"],
             "green_space_score": row["green_space_score"],
             "transit_score": row["transit_score"],
             "city_soul_score": round(compute_composite(row, default_weights), 3),
         })
-    return len(result)
+    return result
 
 
 @app.get("/suburbs/{suburb_name}")
