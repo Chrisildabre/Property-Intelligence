@@ -1,22 +1,49 @@
-import { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import { useState, useEffect, useRef } from 'react';
+import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-// Remember: city_soul_score is a ratio where 1.0 = exactly the Sydney average
 function getScoreColor(score) {
-  if (score < 0.7) return '#d73027';   // red — well below average
-  if (score < 0.9) return '#fc8d59';   // orange
-  if (score < 1.1) return '#fee08b';   // yellow — near average
-  if (score < 1.4) return '#91cf60';   // light green
-  return '#1a9850';                    // dark green — well above average
+  if (score < 0.7) return '#d73027';
+  if (score < 0.9) return '#fc8d59';
+  if (score < 1.1) return '#fee08b';
+  if (score < 1.4) return '#91cf60';
+  return '#1a9850';
+}
+
+// Lives inside the map: flies to the selected suburb, then opens its
+// popup once the animation finishes, so it's clear which dot is which.
+function FlyToSuburb({ selectedSuburb, markerRefs }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!selectedSuburb) return;
+
+    map.flyTo([selectedSuburb.centroid_lat, selectedSuburb.centroid_lon], 14, {
+      duration: 1.2,
+    });
+
+    const openPopupWhenReady = () => {
+      const marker = markerRefs.current[selectedSuburb.suburb];
+      if (marker) marker.openPopup();
+      map.off('moveend', openPopupWhenReady);
+    };
+    map.on('moveend', openPopupWhenReady);
+
+    return () => map.off('moveend', openPopupWhenReady);
+  }, [selectedSuburb, map, markerRefs]);
+
+  return null;
 }
 
 function App() {
   const [suburbs, setSuburbs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedSuburb, setSelectedSuburb] = useState(null);
+  const markerRefs = useRef({}); // { suburbName: leafletMarkerInstance }
 
   useEffect(() => {
     fetch(`${API_URL}/suburbs`)
@@ -39,32 +66,95 @@ function App() {
 
   const sydneyCenter = [-33.87, 151.15];
 
+  const searchResults =
+    searchQuery.trim().length > 0
+      ? suburbs
+          .filter((s) => s.suburb.toLowerCase().includes(searchQuery.toLowerCase()))
+          .slice(0, 8)
+      : [];
+
+  const handleSelect = (suburb) => {
+    setSelectedSuburb(suburb);
+    setSearchQuery(suburb.suburb);
+  };
+
   return (
-    <div style={{ height: '100vh', width: '100vw' }}>
+    <div style={{ height: '100vh', width: '100vw', position: 'relative' }}>
+      <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 1000, width: 280 }}>
+        <input
+          type="text"
+          placeholder="Search a suburb..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '8px 10px',
+            fontSize: '14px',
+            border: '1px solid #ccc',
+            borderRadius: '4px',
+            boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+          }}
+        />
+        {searchResults.length > 0 && (
+          <ul
+            style={{
+              listStyle: 'none',
+              margin: 0,
+              padding: 0,
+              background: 'white',
+              border: '1px solid #ccc',
+              borderRadius: '4px',
+              marginTop: '4px',
+              boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+              maxHeight: '250px',
+              overflowY: 'auto',
+            }}
+          >
+            {searchResults.map((s) => (
+              <li
+                key={s.suburb}
+                onClick={() => handleSelect(s)}
+                onMouseDown={(e) => e.preventDefault()}
+                style={{ padding: '8px 10px', cursor: 'pointer', borderBottom: '1px solid #eee' }}
+              >
+                {s.suburb} <span style={{ color: '#888' }}>({s.city_soul_score})</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <MapContainer center={sydneyCenter} zoom={10} style={{ height: '100%', width: '100%' }}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        {suburbs.map((suburb) => (
-          <CircleMarker
-            key={suburb.suburb}
-            center={[suburb.centroid_lat, suburb.centroid_lon]}
-            radius={7}
-            fillColor={getScoreColor(suburb.city_soul_score)}
-            fillOpacity={0.85}
-            color="#333"
-            weight={1}
-          >
-            <Popup>
-              <strong>{suburb.suburb}</strong>
-              <br />
-              City Soul Score: {suburb.city_soul_score}
-              <br />
-              Population: {suburb.population_2025.toLocaleString()}
-            </Popup>
-          </CircleMarker>
-        ))}
+        <FlyToSuburb selectedSuburb={selectedSuburb} markerRefs={markerRefs} />
+        {suburbs.map((suburb) => {
+          const isSelected = selectedSuburb?.suburb === suburb.suburb;
+          return (
+            <CircleMarker
+              key={suburb.suburb}
+              ref={(el) => {
+                if (el) markerRefs.current[suburb.suburb] = el;
+              }}
+              center={[suburb.centroid_lat, suburb.centroid_lon]}
+              radius={isSelected ? 13 : 7}
+              fillColor={getScoreColor(suburb.city_soul_score)}
+              fillOpacity={0.9}
+              color={isSelected ? '#0033cc' : '#333'}
+              weight={isSelected ? 3 : 1}
+            >
+              <Popup>
+                <strong>{suburb.suburb}</strong>
+                <br />
+                City Soul Score: {suburb.city_soul_score}
+                <br />
+                Population: {suburb.population_2025.toLocaleString()}
+              </Popup>
+            </CircleMarker>
+          );
+        })}
       </MapContainer>
     </div>
   );
