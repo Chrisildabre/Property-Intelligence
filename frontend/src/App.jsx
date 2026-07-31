@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
+import SuburbDetailPanel from './SuburbDetailPanel';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -156,6 +157,7 @@ function App() {
           );
         })}
       </MapContainer>
+      <SuburbDetailPanel suburb={selectedSuburb} onClose={() => setSelectedSuburb(null)} />
     </div>
   );
 }
