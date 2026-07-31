@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import L from 'leaflet';
+import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Fix Leaflet's default marker icons not loading correctly with Vite
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-});
-
 const API_URL = import.meta.env.VITE_API_URL;
+
+// Remember: city_soul_score is a ratio where 1.0 = exactly the Sydney average
+function getScoreColor(score) {
+  if (score < 0.7) return '#d73027';   // red — well below average
+  if (score < 0.9) return '#fc8d59';   // orange
+  if (score < 1.1) return '#fee08b';   // yellow — near average
+  if (score < 1.4) return '#91cf60';   // light green
+  return '#1a9850';                    // dark green — well above average
+}
 
 function App() {
   const [suburbs, setSuburbs] = useState([]);
@@ -37,7 +37,6 @@ function App() {
   if (loading) return <p style={{ padding: '2rem' }}>Loading suburbs...</p>;
   if (error) return <p style={{ padding: '2rem', color: 'red' }}>Error: {error}</p>;
 
-  // Sydney's rough center, as a starting map view
   const sydneyCenter = [-33.87, 151.15];
 
   return (
@@ -48,7 +47,15 @@ function App() {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {suburbs.map((suburb) => (
-          <Marker key={suburb.suburb} position={[suburb.centroid_lat, suburb.centroid_lon]}>
+          <CircleMarker
+            key={suburb.suburb}
+            center={[suburb.centroid_lat, suburb.centroid_lon]}
+            radius={7}
+            fillColor={getScoreColor(suburb.city_soul_score)}
+            fillOpacity={0.85}
+            color="#333"
+            weight={1}
+          >
             <Popup>
               <strong>{suburb.suburb}</strong>
               <br />
@@ -56,7 +63,7 @@ function App() {
               <br />
               Population: {suburb.population_2025.toLocaleString()}
             </Popup>
-          </Marker>
+          </CircleMarker>
         ))}
       </MapContainer>
     </div>
