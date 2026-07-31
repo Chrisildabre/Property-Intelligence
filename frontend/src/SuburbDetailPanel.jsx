@@ -35,9 +35,9 @@ function ScoreBar({ label, score }) {
   );
 }
 
-function SuburbDetailPanel({ suburb, onClose }) {
+function SuburbDetailPanel({ suburb, overrideScore, onClose }) {
   if (!suburb) return null;
-
+  const displayScore = overrideScore ?? suburb.city_soul_score;
   return (
     <div
       style={{
@@ -71,12 +71,12 @@ function SuburbDetailPanel({ suburb, onClose }) {
           textAlign: 'center',
           padding: '10px',
           borderRadius: '6px',
-          background: getScoreColor(suburb.city_soul_score),
+          background: getScoreColor(displayScore),
           marginBottom: '16px',
         }}
       >
         <div style={{ fontSize: '12px', color: '#333' }}>City Soul Score</div>
-        <div style={{ fontSize: '28px', fontWeight: 'bold' }}>{suburb.city_soul_score.toFixed(2)}x</div>
+        <div style={{ fontSize: '28px', fontWeight: 'bold' }}>{displayScore.toFixed(2)}x</div>
         <div style={{ fontSize: '11px', color: '#333' }}>vs. Sydney average (1.0x)</div>
       </div>
 

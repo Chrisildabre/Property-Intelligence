@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import SuburbDetailPanel from './SuburbDetailPanel';
+import WeightAllocator from './WeightAllocator';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -45,6 +46,7 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSuburb, setSelectedSuburb] = useState(null);
   const markerRefs = useRef({}); // { suburbName: leafletMarkerInstance }
+  const [customScores, setCustomScores] = useState(null); // { suburbName: recomputedScore } or null = using defaults
 
   useEffect(() => {
     fetch(`${API_URL}/suburbs`)
@@ -78,6 +80,28 @@ function App() {
     setSelectedSuburb(suburb);
     setSearchQuery(suburb.suburb);
   };
+
+  const handleApplyWeights = (weights) => {
+  fetch(`${API_URL}/score/recompute`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(weights),
+  })
+    .then((res) => {
+      if (!res.ok) throw new Error(`API error: ${res.status}`);
+      return res.json();
+    })
+    .then((data) => {
+      console.log('Recompute response:', data); // TEMP DEBUG
+      const scoreMap = {};
+      data.forEach((row) => {
+        scoreMap[row.suburb] = row.city_soul_score;
+      });
+      console.log('Score map built:', scoreMap); // TEMP DEBUG
+      setCustomScores(scoreMap);
+    })
+    .catch((err) => setError(err.message));
+};
 
   return (
     <div style={{ height: '100vh', width: '100vw', position: 'relative' }}>
@@ -133,15 +157,17 @@ function App() {
         <FlyToSuburb selectedSuburb={selectedSuburb} markerRefs={markerRefs} />
         {suburbs.map((suburb) => {
           const isSelected = selectedSuburb?.suburb === suburb.suburb;
+          const effectiveScore = customScores ? customScores[suburb.suburb] : suburb.city_soul_score;
           return (
             <CircleMarker
-              key={suburb.suburb}
+              // key={suburb.suburb}
+              key={`${suburb.suburb}-${effectiveScore}`}
               ref={(el) => {
                 if (el) markerRefs.current[suburb.suburb] = el;
               }}
               center={[suburb.centroid_lat, suburb.centroid_lon]}
               radius={isSelected ? 13 : 7}
-              fillColor={getScoreColor(suburb.city_soul_score)}
+              fillColor={getScoreColor(effectiveScore)}
               fillOpacity={0.9}
               color={isSelected ? '#0033cc' : '#333'}
               weight={isSelected ? 3 : 1}
@@ -149,7 +175,7 @@ function App() {
               <Popup>
                 <strong>{suburb.suburb}</strong>
                 <br />
-                City Soul Score: {suburb.city_soul_score}
+                City Soul Score: {effectiveScore.toFixed(2)}
                 <br />
                 Population: {suburb.population_2025.toLocaleString()}
               </Popup>
@@ -157,7 +183,13 @@ function App() {
           );
         })}
       </MapContainer>
-      <SuburbDetailPanel suburb={selectedSuburb} onClose={() => setSelectedSuburb(null)} />
+
+      <WeightAllocator onApply={handleApplyWeights} />
+      <SuburbDetailPanel
+        suburb={selectedSuburb}
+        overrideScore={selectedSuburb && customScores ? customScores[selectedSuburb.suburb] : null}
+        onClose={() => setSelectedSuburb(null)}
+      />
     </div>
   );
 }
