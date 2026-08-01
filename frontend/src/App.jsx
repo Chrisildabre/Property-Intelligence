@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import SuburbDetailPanel from './SuburbDetailPanel';
+// import SuburbDetailPanel from './SuburbDetailPanel';
 import WeightAllocator from './WeightAllocator';
+// import ComparisonView from './ComparisonView';
+import CompareTray from './CompareTray';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -45,6 +47,7 @@ function App() {
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSuburb, setSelectedSuburb] = useState(null);
+  const [compareList, setCompareList] = useState([]);
   const markerRefs = useRef({}); // { suburbName: leafletMarkerInstance }
   const [customScores, setCustomScores] = useState(null); // { suburbName: recomputedScore } or null = using defaults
 
@@ -101,7 +104,21 @@ function App() {
       setCustomScores(scoreMap);
     })
     .catch((err) => setError(err.message));
+  };
+
+  const handleAddToCompare = (suburb) => {
+  setCompareList((prev) => {
+    if (prev.some((s) => s.suburb === suburb.suburb)) return prev; // no duplicates
+    if (prev.length >= 3) return prev; // cap at 3
+    return [...prev, suburb];
+  });
 };
+
+const handleRemoveFromCompare = (suburbName) => {
+  setCompareList((prev) => prev.filter((s) => s.suburb !== suburbName));
+};
+
+const handleClearCompare = () => setCompareList([]);
 
   return (
     <div style={{ height: '100vh', width: '100vw', position: 'relative' }}>
@@ -183,13 +200,25 @@ function App() {
           );
         })}
       </MapContainer>
-
+      <CompareTray
+  compareList={compareList}
+  previewSuburb={selectedSuburb}
+  previewScore={selectedSuburb && customScores ? customScores[selectedSuburb.suburb] : null}
+  onAdd={handleAddToCompare}
+  onRemove={handleRemoveFromCompare}
+  onClearAll={handleClearCompare}
+  onClosePreview={() => setSelectedSuburb(null)}
+/>
       <WeightAllocator onApply={handleApplyWeights} />
-      <SuburbDetailPanel
-        suburb={selectedSuburb}
-        overrideScore={selectedSuburb && customScores ? customScores[selectedSuburb.suburb] : null}
-        onClose={() => setSelectedSuburb(null)}
-      />
+
+      {/* <SuburbDetailPanel 
+  // suburb={selectedSuburb}
+  // overrideScore={selectedSuburb && customScores ? customScores[selectedSuburb.suburb] : null}
+  // onClose={() => setSelectedSuburb(null)}
+  // onAddToCompare={handleAddToCompare}
+  // canAddToCompare={compareList.length < 3}
+{/* /> */}
+{/* <ComparisonView suburbs={compareList} onRemove={handleRemoveFromCompare} onClearAll={handleClearCompare} /> */}
     </div>
   );
 }
