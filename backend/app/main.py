@@ -53,15 +53,48 @@ def root():
     return {"message": "City Soul Score API is running"}
 
 
+# @app.get("/suburbs")
+# def list_suburbs():
+#     conn = get_db_connection()
+#     rows = conn.execute("""
+#         SELECT suburb, population_2025, area_km2, density_2025,
+#                centroid_lat, centroid_lon,
+#                safety_score, amenity_score, green_space_score, transit_score
+#         FROM suburbs
+#         ORDER BY suburb
+#     """).fetchall()
+#     conn.close()
+
+#     default_weights = WeightsInput()
+#     result = []
+#     for row in rows:
+#         result.append({
+#             "suburb": row["suburb"],
+#             "population_2025": row["population_2025"],
+#             "area_km2": row["area_km2"],
+#             "density_2025": row["density_2025"],
+#             "centroid_lat": row["centroid_lat"],
+#             "centroid_lon": row["centroid_lon"],
+#             "safety_score": row["safety_score"],
+#             "amenity_score": row["amenity_score"],
+#             "green_space_score": row["green_space_score"],
+#             "transit_score": row["transit_score"],
+#             "city_soul_score": round(compute_composite(row, default_weights), 3),
+#         })
+#     return result
+
+
 @app.get("/suburbs")
 def list_suburbs():
     conn = get_db_connection()
     rows = conn.execute("""
-        SELECT suburb, population_2025, area_km2, density_2025,
-               centroid_lat, centroid_lon,
-               safety_score, amenity_score, green_space_score, transit_score
-        FROM suburbs
-        ORDER BY suburb
+        SELECT s.suburb, s.population_2025, s.area_km2, s.density_2025,
+               s.centroid_lat, s.centroid_lon,
+               s.safety_score, s.amenity_score, s.green_space_score, s.transit_score,
+               c.total_commute_minutes, c.nearest_station
+        FROM suburbs s
+        LEFT JOIN commute_times c ON s.suburb = c.suburb
+        ORDER BY s.suburb
     """).fetchall()
     conn.close()
 
@@ -80,14 +113,49 @@ def list_suburbs():
             "green_space_score": row["green_space_score"],
             "transit_score": row["transit_score"],
             "city_soul_score": round(compute_composite(row, default_weights), 3),
+            "commute_minutes": row["total_commute_minutes"],
+            "nearest_station": row["nearest_station"],
         })
     return result
 
 
+# @app.get("/suburbs/{suburb_name}")
+# def get_suburb_detail(suburb_name: str):
+#     conn = get_db_connection()
+#     row = conn.execute("SELECT * FROM suburbs WHERE suburb = ?", (suburb_name,)).fetchone()
+
+#     if row is None:
+#         conn.close()
+#         raise HTTPException(status_code=404, detail=f"Suburb '{suburb_name}' not found")
+
+#     pois = conn.execute(
+#         "SELECT category, name, lat, lon FROM points_of_interest WHERE suburb = ?",
+#         (suburb_name,)
+#     ).fetchall()
+#     conn.close()
+
+#     poi_by_category = {}
+#     for poi in pois:
+#         poi_by_category.setdefault(poi["category"], []).append({
+#             "name": poi["name"], "lat": poi["lat"], "lon": poi["lon"]
+#         })
+
+#     default_weights = WeightsInput()
+#     return {
+#         **dict(row),
+#         "city_soul_score": round(compute_composite(row, default_weights), 3),
+#         "points_of_interest": poi_by_category,
+#     }
+
 @app.get("/suburbs/{suburb_name}")
 def get_suburb_detail(suburb_name: str):
     conn = get_db_connection()
-    row = conn.execute("SELECT * FROM suburbs WHERE suburb = ?", (suburb_name,)).fetchone()
+    row = conn.execute("""
+        SELECT s.*, c.total_commute_minutes, c.nearest_station, c.walk_minutes, c.train_minutes_to_central
+        FROM suburbs s
+        LEFT JOIN commute_times c ON s.suburb = c.suburb
+        WHERE s.suburb = ?
+    """, (suburb_name,)).fetchone()
 
     if row is None:
         conn.close()
