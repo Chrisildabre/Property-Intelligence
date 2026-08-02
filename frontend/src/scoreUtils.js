@@ -13,3 +13,13 @@ export function scoreToBarWidth(score) {
   const capped = Math.min(score, 2.5);
   return (capped / 2.5) * 100;
 }
+
+
+
+export const POI_CATEGORY_COLORS = {
+  schools: '#4575b4',
+  hospitals: '#d73027',
+  fire_stations: '#f46d43',
+  police_stations: '#313695',
+  libraries: '#762a83',
+};

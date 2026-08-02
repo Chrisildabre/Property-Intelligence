@@ -5,6 +5,8 @@ import 'leaflet/dist/leaflet.css';
 import WeightAllocator from './WeightAllocator';
 // import ComparisonView from './ComparisonView';
 import CompareTray from './CompareTray';
+import POIToggle from './POIToggle';
+import { POI_CATEGORY_COLORS } from './scoreUtils';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -50,6 +52,23 @@ function App() {
   const [compareList, setCompareList] = useState([]);
   const markerRefs = useRef({}); // { suburbName: leafletMarkerInstance }
   const [customScores, setCustomScores] = useState(null); // { suburbName: recomputedScore } or null = using defaults
+  const [poiData, setPoiData] = useState(null);
+  const [visibleCategories, setVisibleCategories] = useState({});
+
+const handleTogglePOICategory = (category) => {
+  setVisibleCategories((prev) => ({ ...prev, [category]: !prev[category] }));
+};
+
+useEffect(() => {
+  if (!selectedSuburb) {
+    setPoiData(null);
+    return;
+  }
+  fetch(`${API_URL}/suburbs/${encodeURIComponent(selectedSuburb.suburb)}`)
+    .then((res) => res.json())
+    .then((data) => setPoiData(data.points_of_interest))
+    .catch(() => setPoiData(null));
+}, [selectedSuburb]);
 
   useEffect(() => {
     fetch(`${API_URL}/suburbs`)
@@ -137,6 +156,7 @@ const handleClearCompare = () => setCompareList([]);
             boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
           }}
         />
+        <POIToggle poiData={poiData} visibleCategories={visibleCategories} onToggle={handleTogglePOICategory} />
         {searchResults.length > 0 && (
           <ul
             style={{
@@ -197,8 +217,31 @@ const handleClearCompare = () => setCompareList([]);
                 Population: {suburb.population_2025.toLocaleString()}
               </Popup>
             </CircleMarker>
+            
           );
         })}
+        {poiData &&
+  Object.entries(poiData).map(([category, points]) =>
+    visibleCategories[category]
+      ? points.map((point, i) => (
+          <CircleMarker
+            key={`${category}-${i}`}
+            center={[point.lat, point.lon]}
+            radius={6}
+            fillColor={POI_CATEGORY_COLORS[category]}
+            fillOpacity={0.9}
+            color="#fff"
+            weight={1}
+          >
+            <Popup>
+              <strong>{point.name}</strong>
+              <br />
+              {category.replace('_', ' ')}
+            </Popup>
+          </CircleMarker>
+        ))
+      : null
+  )}
       </MapContainer>
       <CompareTray
   compareList={compareList}

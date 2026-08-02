@@ -23,10 +23,23 @@ function SuburbCard({ suburb, displayScore, isPreview, onAdd, onRemove }) {
           </button>
         )}
       </div>
-
       <p style={{ margin: '4px 0 8px', color: '#666', fontSize: '12px' }}>
+  Pop: {suburb.population_2025.toLocaleString()}
+</p>
+
+{suburb.commute_minutes != null ? (
+  <p style={{ margin: '4px 0 8px', color: '#666', fontSize: '12px' }}>
+    🚉 {suburb.commute_minutes.toFixed(0)} min to CBD (via {suburb.nearest_station})
+  </p>
+) : (
+  <p style={{ margin: '4px 0 8px', color: '#999', fontSize: '12px', fontStyle: 'italic' }}>
+    No direct train route to CBD
+  </p>
+)}
+
+      {/* <p style={{ margin: '4px 0 8px', color: '#666', fontSize: '12px' }}>
         Pop: {suburb.population_2025.toLocaleString()}
-      </p>
+      </p> */}
 
       <div
         style={{
