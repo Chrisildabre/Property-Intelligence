@@ -82,6 +82,30 @@ def ratio_score(suburb_rate, sydney_rate, invert=False):
     return ratio
 
 
+DEFAULT_WEIGHTS = {
+    "safety": 25,
+    "amenity": 25,
+    "green_space": 25,
+    "transit": 25,
+}
+
+def compute_composite_score(row, weights=DEFAULT_WEIGHTS):
+    """
+    Compute the weighted composite score from the 4 sub-scores.
+    `weights` is a dict of {category: 1-100}, representing a slider value;
+    normalized internally so they always sum to 1.0 regardless of input scale.
+    """
+    total_weight = sum(weights.values())
+    normalized_weights = {k: v / total_weight for k, v in weights.items()}
+
+    return (
+        row["safety_score"] * normalized_weights["safety"] +
+        row["amenity_score"] * normalized_weights["amenity"] +
+        row["green_space_score"] * normalized_weights["green_space"] +
+        row["transit_score"] * normalized_weights["transit"]
+    )
+
+
 def main():
     df = pd.read_csv(MASTER_TABLE_PATH)
 
@@ -140,12 +164,14 @@ def main():
     )
 
     # --- Step 3: composite score (equal weights) ---
-    df["city_soul_score"] = (
-        df["safety_score"] * 0.25 +
-        df["amenity_score"] * 0.25 +
-        df["green_space_score"] * 0.25 +
-        df["transit_score"] * 0.25
-    )
+    # df["city_soul_score"] = (
+    #     df["safety_score"] * 0.25 +
+    #     df["amenity_score"] * 0.25 +
+    #     df["green_space_score"] * 0.25 +
+    #     df["transit_score"] * 0.25
+    # )
+
+    df["city_soul_score"] = df.apply(compute_composite_score, axis=1)
 
     # --- Output ---
     result_cols = ["suburb", "safety_score", "amenity_score", "green_space_score",
