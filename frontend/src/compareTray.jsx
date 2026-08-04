@@ -1,7 +1,7 @@
 import ScoreBar from './ScoreBar';
 import { getScoreColor } from './scoreUtils';
 
-function SuburbCard({ suburb, displayScore, isPreview, onAdd, onRemove }) {
+function SuburbCard({ suburb, displayScore, isPreview, onAdd, onRemove, onShowCrimeForecast }) {
   return (
     <div
       style={{
@@ -23,23 +23,20 @@ function SuburbCard({ suburb, displayScore, isPreview, onAdd, onRemove }) {
           </button>
         )}
       </div>
+
       <p style={{ margin: '4px 0 8px', color: '#666', fontSize: '12px' }}>
-  Pop: {suburb.population_2025.toLocaleString()}
-</p>
-
-{suburb.commute_minutes != null ? (
-  <p style={{ margin: '4px 0 8px', color: '#666', fontSize: '12px' }}>
-    🚉 {suburb.commute_minutes.toFixed(0)} min to CBD (via {suburb.nearest_station})
-  </p>
-) : (
-  <p style={{ margin: '4px 0 8px', color: '#999', fontSize: '12px', fontStyle: 'italic' }}>
-    No direct train route to CBD
-  </p>
-)}
-
-      {/* <p style={{ margin: '4px 0 8px', color: '#666', fontSize: '12px' }}>
         Pop: {suburb.population_2025.toLocaleString()}
-      </p> */}
+      </p>
+
+      {suburb.commute_minutes != null ? (
+        <p style={{ margin: '4px 0 8px', color: '#666', fontSize: '12px' }}>
+          🚉 {suburb.commute_minutes.toFixed(0)} min to CBD (via {suburb.nearest_station})
+        </p>
+      ) : (
+        <p style={{ margin: '4px 0 8px', color: '#999', fontSize: '12px', fontStyle: 'italic' }}>
+          No direct train route to CBD
+        </p>
+      )}
 
       <div
         style={{
@@ -67,11 +64,18 @@ function SuburbCard({ suburb, displayScore, isPreview, onAdd, onRemove }) {
           + Add to Compare
         </button>
       )}
+
+      <button
+        onClick={() => onShowCrimeForecast(suburb.suburb)}
+        style={{ width: '100%', marginTop: '8px', padding: '6px', cursor: 'pointer', fontSize: '12px' }}
+      >
+        📈 View Crime Forecast
+      </button>
     </div>
   );
 }
 
-function CompareTray({ compareList, previewSuburb, previewScore, onAdd, onRemove, onClearAll, onClosePreview }) {
+function CompareTray({ compareList, previewSuburb, previewScore, onAdd, onRemove, onClearAll, onClosePreview, onShowCrimeForecast }) {
   const previewIsAlreadyAdded =
     previewSuburb && compareList.some((s) => s.suburb === previewSuburb.suburb);
 
@@ -105,6 +109,7 @@ function CompareTray({ compareList, previewSuburb, previewScore, onAdd, onRemove
           displayScore={suburb.city_soul_score}
           isPreview={false}
           onRemove={onRemove}
+          onShowCrimeForecast={onShowCrimeForecast}
         />
       ))}
 
@@ -114,6 +119,7 @@ function CompareTray({ compareList, previewSuburb, previewScore, onAdd, onRemove
           displayScore={previewScore ?? previewSuburb.city_soul_score}
           isPreview={true}
           onAdd={onAdd}
+          onShowCrimeForecast={onShowCrimeForecast}
         />
       )}
 

@@ -7,6 +7,7 @@ import WeightAllocator from './WeightAllocator';
 import CompareTray from './CompareTray';
 import POIToggle from './POIToggle';
 import { POI_CATEGORY_COLORS } from './scoreUtils';
+import CrimeForecastModal from './CrimeForecastModal';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -54,6 +55,7 @@ function App() {
   const [customScores, setCustomScores] = useState(null); // { suburbName: recomputedScore } or null = using defaults
   const [poiData, setPoiData] = useState(null);
   const [visibleCategories, setVisibleCategories] = useState({});
+  const [crimeForecastSuburb, setCrimeForecastSuburb] = useState(null);
 
 const handleTogglePOICategory = (category) => {
   setVisibleCategories((prev) => ({ ...prev, [category]: !prev[category] }));
@@ -251,7 +253,11 @@ const handleClearCompare = () => setCompareList([]);
   onRemove={handleRemoveFromCompare}
   onClearAll={handleClearCompare}
   onClosePreview={() => setSelectedSuburb(null)}
+  onShowCrimeForecast={setCrimeForecastSuburb}
 />
+  {crimeForecastSuburb && (
+  <CrimeForecastModal suburbName={crimeForecastSuburb} onClose={() => setCrimeForecastSuburb(null)} />
+)}
       <WeightAllocator onApply={handleApplyWeights} />
 
       {/* <SuburbDetailPanel 
