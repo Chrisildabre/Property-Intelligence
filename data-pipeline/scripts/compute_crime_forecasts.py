@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 import sqlite3
+import json
 from scipy import stats
 
 BOCSAR_CSV_PATH = "raw/bocsar/SuburbData26Q1.csv"
@@ -11,11 +12,94 @@ LONG_TERM_COMPARISON_YEARS = 3
 FORECAST_YEARS = 5
 DAMPING_FACTOR = 0.75
 
+
 def build_monthly_series(matched_names, crime_df, month_columns):
     subset = crime_df[crime_df["Suburb"].isin(matched_names)]
     monthly_totals = subset[month_columns].sum(axis=0)
     monthly_totals.index = pd.to_datetime(monthly_totals.index, format="%b %Y")
     return monthly_totals.sort_index()
+
+
+# def compute_yearly_projection_points(current_annual_total, slope, std_err, is_significant, forecast_years=FORECAST_YEARS):
+#     """Return a list of {years_ahead, projected, low, high} for each future year, not just the final one."""
+#     points = []
+#     for year in range(1, forecast_years + 1):
+#         if is_significant:
+#             annual_slope = slope * 12
+#             cumulative_damped_change = annual_slope * sum(DAMPING_FACTOR ** i for i in range(year))
+#             projected = current_annual_total + cumulative_damped_change
+#             margin = max(1.645 * std_err * year * 12, 0.25 * abs(cumulative_damped_change))
+#         else:
+#             projected = current_annual_total
+#             margin = 1.645 * std_err * year if std_err else current_annual_total * 0.05 * year
+
+#         points.append({
+#             "years_ahead": year,
+#             "projected": round(max(0, projected), 1),
+#             "low": round(max(0, projected - margin), 1),
+#             "high": round(projected + margin, 1),
+#         })
+#     return points
+
+# def compute_yearly_projection_points(current_annual_total, slope, recent_std, is_significant, forecast_years=FORECAST_YEARS):
+#     """Return a list of {years_ahead, projected, low, high} for each future year, not just the final one."""
+#     points = []
+#     for year in range(1, forecast_years + 1):
+#         if is_significant:
+#             annual_slope = slope * 12
+#             cumulative_damped_change = annual_slope * sum(DAMPING_FACTOR ** i for i in range(year))
+#             projected = current_annual_total + cumulative_damped_change
+#             margin = max(1.645 * recent_std * (year ** 0.5), 0.25 * abs(cumulative_damped_change))
+#         else:
+#             projected = current_annual_total
+#             # Uncertainty grows with sqrt(time) — standard for a series with no clear drift
+#             margin = 1.645 * recent_std * (year ** 0.5)
+
+#         points.append({
+#             "years_ahead": year,
+#             "projected": round(max(0, projected), 1),
+#             "low": round(max(0, projected - margin), 1),
+#             "high": round(projected + margin, 1),
+#         })
+#     return points
+
+
+# MAX_DECREASE_RATIO = 0.5   # never project below 50% of current value
+# MAX_INCREASE_RATIO = 2.0   # never project above 200% of current value
+MAX_DECREASE_RATIO = 0.51   # empirically derived: 1st percentile of real 5-year changes = -49%
+MAX_INCREASE_RATIO = 2.684  # empirically derived: 99th percentile of real 5-year changes = +168.4%
+
+def compute_yearly_projection_points(current_annual_total, slope, recent_std, is_significant, forecast_years=FORECAST_YEARS):
+    points = []
+    for year in range(1, forecast_years + 1):
+        if is_significant:
+            annual_slope = slope * 12
+            cumulative_damped_change = annual_slope * sum(DAMPING_FACTOR ** i for i in range(year))
+            projected = current_annual_total + cumulative_damped_change
+            margin = max(1.645 * recent_std * (year ** 0.5), 0.25 * abs(cumulative_damped_change))
+        else:
+            projected = current_annual_total
+            margin = 1.645 * recent_std * (year ** 0.5)
+
+        # Hard realism cap: real crime totals essentially never swing beyond
+        # this range in 5 years, even during genuine sustained trends —
+        # this catches cases where a steep short-term slope, even damped,
+        # would otherwise still produce an implausible long-run projection.
+        floor = current_annual_total * MAX_DECREASE_RATIO
+        ceiling = current_annual_total * MAX_INCREASE_RATIO
+        projected = min(max(projected, floor), ceiling)
+
+        low = min(max(projected - margin, floor), ceiling)
+        high = min(max(projected + margin, floor), ceiling)
+
+        points.append({
+            "years_ahead": year,
+            "projected": round(projected, 1),
+            "low": round(max(0, low), 1),
+            "high": round(high, 1),
+        })
+    return points
+
 
 def compute_trend_forecast(monthly_series):
     rolling_annual = monthly_series.rolling(window=12).sum().dropna()
@@ -44,26 +128,23 @@ def compute_trend_forecast(monthly_series):
     else:
         long_term_change_pct = None
 
-    if is_significant:
-        annual_slope = slope * 12
-        cumulative_damped_change = annual_slope * sum(DAMPING_FACTOR ** i for i in range(FORECAST_YEARS))
-        projected_annual_total = current_annual_total + cumulative_damped_change
-        margin = max(1.645 * std_err * FORECAST_YEARS * 12, 0.25 * abs(cumulative_damped_change))
-    else:
-        projected_annual_total = current_annual_total
-        margin = 1.645 * recent.std()
+    yearly_points = compute_yearly_projection_points(current_annual_total, slope, recent.std(), is_significant)
 
-    projected_range_low = max(0, projected_annual_total - margin)
-    projected_range_high = projected_annual_total + margin
+    # Keep last 5 years of history for the chart (60 monthly rolling-annual points)
+    history = rolling_annual.tail(60)
+    history_points = [
+        {"date": date.strftime("%Y-%m"), "value": round(value, 1)}
+        for date, value in history.items()
+    ]
 
     return {
         "current_annual_total": round(current_annual_total, 1),
         "change_3yr_pct": round(long_term_change_pct, 1) if long_term_change_pct is not None else None,
         "trend_direction": direction,
-        "projected_5yr_total": round(projected_annual_total, 1),
-        "projected_5yr_low": round(projected_range_low, 1),
-        "projected_5yr_high": round(projected_range_high, 1),
+        "history": history_points,
+        "projection": yearly_points,
     }
+
 
 def main():
     conn = sqlite3.connect(DB_PATH)
@@ -88,8 +169,14 @@ def main():
             skipped.append(row["suburb"])
             continue
 
-        forecast["suburb"] = row["suburb"]
-        results.append(forecast)
+        results.append({
+            "suburb": row["suburb"],
+            "current_annual_total": forecast["current_annual_total"],
+            "change_3yr_pct": forecast["change_3yr_pct"],
+            "trend_direction": forecast["trend_direction"],
+            "history_json": json.dumps(forecast["history"]),
+            "projection_json": json.dumps(forecast["projection"]),
+        })
 
         if (i + 1) % 50 == 0:
             print(f"  Processed {i + 1}/{len(suburbs)}...")
@@ -104,6 +191,7 @@ def main():
     print(f"\nSaved {len(result_df)} crime forecasts")
     print("\nDirection breakdown:")
     print(result_df["trend_direction"].value_counts())
+
 
 if __name__ == "__main__":
     main()
