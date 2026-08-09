@@ -70,24 +70,25 @@ MAX_DECREASE_RATIO = 0.51   # empirically derived: 1st percentile of real 5-year
 MAX_INCREASE_RATIO = 2.684  # empirically derived: 99th percentile of real 5-year changes = +168.4%
 
 def compute_yearly_projection_points(current_annual_total, slope, recent_std, is_significant, forecast_years=FORECAST_YEARS):
+    floor = current_annual_total * MAX_DECREASE_RATIO
+    ceiling = current_annual_total * MAX_INCREASE_RATIO
+
     points = []
     for year in range(1, forecast_years + 1):
         if is_significant:
             annual_slope = slope * 12
             cumulative_damped_change = annual_slope * sum(DAMPING_FACTOR ** i for i in range(year))
-            projected = current_annual_total + cumulative_damped_change
-            margin = max(1.645 * recent_std * (year ** 0.5), 0.25 * abs(cumulative_damped_change))
+            raw_projected = current_annual_total + cumulative_damped_change
+            projected = min(max(raw_projected, floor), ceiling)
+
+            # Use the ACTUAL (already-capped) change to size the margin, so
+            # uncertainty reflects the value we're really reporting — not a
+            # discarded, more extreme number we've already decided not to trust.
+            capped_change = projected - current_annual_total
+            margin = max(1.645 * recent_std * (year ** 0.5), 0.25 * abs(capped_change))
         else:
             projected = current_annual_total
             margin = 1.645 * recent_std * (year ** 0.5)
-
-        # Hard realism cap: real crime totals essentially never swing beyond
-        # this range in 5 years, even during genuine sustained trends —
-        # this catches cases where a steep short-term slope, even damped,
-        # would otherwise still produce an implausible long-run projection.
-        floor = current_annual_total * MAX_DECREASE_RATIO
-        ceiling = current_annual_total * MAX_INCREASE_RATIO
-        projected = min(max(projected, floor), ceiling)
 
         low = min(max(projected - margin, floor), ceiling)
         high = min(max(projected + margin, floor), ceiling)
