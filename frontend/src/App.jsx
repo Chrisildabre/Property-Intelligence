@@ -8,6 +8,9 @@ import CompareTray from './CompareTray';
 import POIToggle from './POIToggle';
 import { POI_CATEGORY_COLORS } from './scoreUtils';
 import CrimeForecastModal from './CrimeForecastModal';
+import DevelopmentApprovalsModal from './DevelopmentApprovalsModal';
+import RentForecastModal from './RentForecastModal';
+import SimilarSuburbsModal from './SimilarSuburbsModal';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -56,6 +59,9 @@ function App() {
   const [poiData, setPoiData] = useState(null);
   const [visibleCategories, setVisibleCategories] = useState({});
   const [crimeForecastSuburb, setCrimeForecastSuburb] = useState(null);
+  const [developmentApprovalsSuburb, setDevelopmentApprovalsSuburb] = useState(null);
+  const [rentForecastSuburb, setRentForecastSuburb] = useState(null);
+  const [similarSuburbsSuburb, setSimilarSuburbsSuburb] = useState(null);
 
 const handleTogglePOICategory = (category) => {
   setVisibleCategories((prev) => ({ ...prev, [category]: !prev[category] }));
@@ -103,6 +109,14 @@ useEffect(() => {
   const handleSelect = (suburb) => {
     setSelectedSuburb(suburb);
     setSearchQuery(suburb.suburb);
+  };
+
+  const handleSelectFromSimilar = (suburbName) => {
+    const suburbObj = suburbs.find((s) => s.suburb === suburbName);
+    if (suburbObj) {
+      handleSelect(suburbObj);
+    }
+    setSimilarSuburbsSuburb(null);
   };
 
   const handleApplyWeights = (weights) => {
@@ -254,9 +268,25 @@ const handleClearCompare = () => setCompareList([]);
   onClearAll={handleClearCompare}
   onClosePreview={() => setSelectedSuburb(null)}
   onShowCrimeForecast={setCrimeForecastSuburb}
+  onShowDevelopmentApprovals={setDevelopmentApprovalsSuburb}
+  onShowRentForecast={setRentForecastSuburb}
+  onShowSimilarSuburbs={setSimilarSuburbsSuburb}
 />
   {crimeForecastSuburb && (
   <CrimeForecastModal suburbName={crimeForecastSuburb} onClose={() => setCrimeForecastSuburb(null)} />
+)}
+  {developmentApprovalsSuburb && (
+  <DevelopmentApprovalsModal suburbName={developmentApprovalsSuburb} onClose={() => setDevelopmentApprovalsSuburb(null)} />
+)}
+  {rentForecastSuburb && (
+  <RentForecastModal suburbName={rentForecastSuburb} onClose={() => setRentForecastSuburb(null)} />
+)}
+  {similarSuburbsSuburb && (
+  <SimilarSuburbsModal
+    suburbName={similarSuburbsSuburb}
+    onClose={() => setSimilarSuburbsSuburb(null)}
+    onSelectSuburb={handleSelectFromSimilar}
+  />
 )}
       <WeightAllocator onApply={handleApplyWeights} />
 
