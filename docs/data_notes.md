@@ -175,3 +175,91 @@ that Central Coast SA2 codes (e.g. Avoca Beach - Copacabana: 102011028) never ap
 
 Effect: 30 of 321 suburbs (all Central Coast) have NULL/no development_approvals data.
 These suburbs are excluded from any development-approvals scoring/display, not scored as zero.
+
+
+
+
+
+## Undervalued Suburb Finder
+
+Source: `Postcode Sales` sheet, same Planning Portal XLSX as approvals/rent. Quarterly data,
+2017-04 to 2024-01. Filtered to `Dwelling Type == 'Total'` and `Aggregated Dwelling Type ==
+'Total'`, same suppression-avoidance reasoning as rent forecasting. Uses the same
+population-weighted postcode-to-suburb correspondence and the same reliability filter (a postcode
+only contributes to a suburb's blend if it reports in >=50% of the recent window) validated for
+rent forecasting.
+
+**Definition of "undervalued"**: combines two signals, chosen deliberately over several
+alternatives (price-to-livability-score, pure geographic proximity) discussed and rejected as less
+aligned with what "undervalued" should mean for a prospective buyer/investor:
+1. **Price-to-rent yield** -- cheap relative to achievable rent.
+2. **Growth lag vs peers** -- price growth that has underperformed the suburb's own
+   `similar_suburbs` matches (the two-stage filtered lifestyle-profile matches, not a generic
+   citywide average), i.e. "room to catch up."
+
+Combined via percentile rank (not a raw weighted sum -- yield % and growth-lag percentage points
+aren't naturally comparable magnitudes, so blending raw values would let whichever has the larger
+numeric range dominate arbitrarily).
+
+**Known caveat, by design of yield itself**: rental yield is mechanically higher in cheaper
+suburbs almost regardless of "true" value (price grows slower than rent moving to less desirable
+areas), so a yield-only ranking would just reproduce "cheapest suburbs in Sydney." Combining it
+with peer-relative growth lag is what makes this a genuine "underpriced vs comparable suburbs"
+signal rather than a raw affordability ranking. Sanity-checked: yield distribution across the
+final 285-suburb result sits in a realistic 1.55%-6.56% range, not dominated by one or two extreme
+outlier suburbs (see below for how that range was arrived at).
+
+**Data error found and excluded**: postcode 2152 showed a single-quarter (2019-10) median sale
+price of $17.5M against a stable $665k-1,208k every other quarter (21.5x its own median) --
+confirmed the only such outlier across all 4,930 Total/Total rows via systematic scan (>3x/<0.33x
+a postcode's own median). Excluded explicitly as a known bad row, not silently trusted or
+guessed-and-replaced.
+
+**Growth calculation went through several iterations, each driven by a real problem found in the
+data, not preemptive engineering:**
+1. Raw single-quarter endpoints (first vs last quarter of the recent window) -- failed on Mascot
+   (postcode 2020): a single genuinely volatile final quarter ($398k vs $855-946k every other
+   recent quarter -- small-sample noise from ~50-100 sales/quarter, not a data error, confirmed by
+   checking `Sales No` was normal) produced an impossible-looking -57.93% "decline."
+2. 2-quarter mean at each endpoint -- only partially fixed Mascot, since the corrupted value was
+   one of only two points being averaged: (865+398)/2 = 631.5, still contaminated.
+3. 3-quarter median at each endpoint -- correctly discarded Mascot's single outlier
+   (median(891,865,398) = 865), but failed on Kingsford (postcode 2032): `Sales No` sits at
+   ~30-50/quarter throughout, causing GENUINE multi-quarter volatility (965, 1938, 1650, 1178,
+   1870... within about a year), not a single bad point a 3-point median could reliably filter.
+4. **Final approach, split into two different methods for two different needs:**
+   - `growth_pct`: linear regression across the full ~9-quarter recent window (same core method as
+     rent forecasting) -- uses every quarter instead of just the edges, which fixed Kingsford.
+   - `current_price_000s` (used for yield): 3-quarter median of ACTUAL observed prices, NOT the
+     regression's fitted/extrapolated endpoint. Found and fixed a real bug here: using the fitted
+     endpoint for "current price" let the same noise that makes a trend unreliable also
+     contaminate the price snapshot -- Mascot's fitted endpoint came out at $687.7k (dragged down
+     by the same volatile final quarter), inflating its calculated yield to an implausible 7.18%.
+     Switching to a 3-quarter median of real observed values corrected this to $865k (matching the
+     suburb's real, stable recent trading range) and yield to a realistic 5.71%.
+
+**Confidence weighting**: `growth_lag_pct` (suburb's growth minus peer average growth) is
+multiplied by the suburb's own `trend_r_squared` before ranking (but NOT before display -- raw
+values are always shown as-is). Rationale: a suburb whose apparent price decline vs peers comes
+from a strong, well-fit trend (high r_squared, e.g. Austral - Greendale at 0.979) is a stronger
+"genuinely underpriced" signal than one where the same decline is mostly small-sample noise (e.g.
+Chippendale at r_squared=0.049) -- without this, a suburb could rank as "highly undervalued"
+partly because its data happens to be noisy, not because it's genuinely lagging.
+
+**Coverage**: 285 of 321 suburbs have an undervalued score. 36 excluded -- missing sales data,
+missing rent data, or no similar_suburbs peers with usable data of their own (peers are never
+imputed/guessed).
+
+**Growth horizon**: 2 years (8 quarters), same choice as rent forecasting, kept for consistency
+between the two combined signals. Sales data's own volatility distribution was checked
+independently before this decision -- unlike rent, sales data's 5-year window still shows a
+genuine downside tail (1st percentile -28.0%, 5th percentile -10.2%), consistent with Sydney
+property going through two distinct down-cycles in this window (a pre-COVID correction ~2017-2019
+and a rate-hike correction in 2022), so a longer horizon may be revisited later -- 2 years was
+chosen primarily for consistency with rent forecasting's timeframe, not because 5 years was ruled
+out on data-support grounds the way it was for rent.
+
+Schema: `undervalued_suburbs` -- `suburb`, `current_price_000s`, `current_rent`, `yield_pct`,
+`growth_pct`, `peer_avg_growth_pct`, `growth_lag_pct`, `trend_r_squared`,
+`confidence_weighted_growth_lag`, `n_peers_used`, `yield_percentile`, `catchup_percentile`,
+`undervalued_score`.
