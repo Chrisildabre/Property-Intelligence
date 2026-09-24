@@ -50,20 +50,23 @@
   }
 }
 
-body {
+/* Full-bleed app layout -- this app is a full-screen map, not a centered
+   text page, so html/body/#root all need to fill the real viewport with
+   no fixed width, no centering, no border. The original Vite starter
+   template's #root rule (width: 1126px; margin: 0 auto; ...) was designed
+   for a simple centered demo page and left the map shifted right with a
+   black gap on the left when applied to this app -- removed entirely. */
+html, body {
   margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
 }
 
 h1,
